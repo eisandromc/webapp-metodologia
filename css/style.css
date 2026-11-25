@@ -59,6 +59,8 @@ input, select, textarea, button { font: inherit; color: inherit; }
 .btn.soft { background: var(--violet-50); border-color: transparent; color: var(--violet-600); }
 .btn.link { border: 0; background: none; min-height: 44px; padding: 8px 4px; color: var(--violet-600); }
 .btn.danger { color: var(--red); }
+.btn.danger-solid { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.danger-solid:hover { background: #A92C26; border-color: #A92C26; }
 .btn.sm { min-height: 40px; padding: 8px 14px; font-size: 15px; border-radius: 10px; }
 .btn.block { width: 100%; }
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
@@ -108,7 +110,7 @@ textarea { resize: vertical; min-height: 120px; }
 .tab { flex: 1; border: 0; background: transparent; min-height: 44px; border-radius: 9px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .demo-box { border-top: 1px solid var(--border); padding-top: 14px; display: grid; gap: 8px; }
-.demo-title { font-size: 14px; font-weight: 700; }
+.demo-title { text-align: center; font-size: 14px; font-weight: 700; }
 .demo-title span { font-weight: 500; color: var(--muted); }
 .demo-user { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px dashed #C9C0FF; background: var(--violet-50); cursor: pointer; transition: .15s; }
 .demo-user:hover { border-style: solid; }
@@ -116,8 +118,11 @@ textarea { resize: vertical; min-height: 120px; }
 .demo-user .who { flex: 1; min-width: 0; }
 .demo-user .who strong { display: block; }
 .demo-user .who span { display: block; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
-.auth-error { color: var(--red); text-align: center; font-size: 15px; min-height: 22px; margin-top: 10px; }
-.auth-note { text-align: center; font-size: 13px; color: var(--muted); }
+.auth-intro { text-align: center; color: var(--muted); font-size: 15px; font-weight: 500; }
+.forgot-link { justify-self: end; border: 0; background: none; padding: 6px 2px; margin-top: -6px; min-height: 36px; color: var(--violet-600); font-weight: 600; font-size: 15px; cursor: pointer; }
+.forgot-link:hover { text-decoration: underline; }
+.how-btn { justify-self: start; margin-top: 4px; }
+.auth-note { text-align: center; font-size: 13.5px; font-weight: 700; color: var(--red); margin-top: 14px; }
 .flash { animation: flash .9s ease; }
 @keyframes flash { 0% { background: var(--violet-50); } 100% { background: #fff; } }
 
@@ -129,10 +134,12 @@ textarea { resize: vertical; min-height: 120px; }
 .app { min-height: 100dvh; }
 .sidebar { display: none; }
 .main { min-width: 0; padding-bottom: calc(var(--bottom-h) + var(--safe-b)); }
+.crumb { align-items: center; gap: 6px; flex-wrap: wrap; padding: 12px 16px 0; color: var(--muted); font-size: 14px; }
+.crumb strong { color: var(--text); font-weight: 600; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; justify-content: space-between; min-height: 60px; padding: env(safe-area-inset-top, 0px) 16px 0; background: rgba(247, 248, 252, .94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 .topbar .brand { font-size: 18px; }
 .topbar .brand-mark { width: 28px; height: 28px; }
-.topbar-right { display: flex; align-items: center; gap: 12px; position: relative; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; position: relative; }
 .proto-tag { display: none; font-size: 13px; font-weight: 600; color: var(--yellow-700); background: var(--yellow-50); border: 1px solid #F6DFA6; padding: 4px 10px; border-radius: 8px; }
 .user-btn { display: flex; align-items: center; gap: 10px; border: 0; background: none; cursor: pointer; padding: 4px; border-radius: 12px; }
 .user-txt { display: none; text-align: left; line-height: 1.2; }
@@ -382,6 +389,26 @@ textarea { resize: vertical; min-height: 120px; }
 .rub-row { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
 .seg-dur { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 
+/* ---------- Diálogo de alerta / confirmação ---------- */
+.dialog { position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.dialog-box { position: relative; width: 100%; max-width: 420px; background: #fff; border-radius: 20px; padding: 24px 22px 20px; box-shadow: 0 24px 60px rgba(23, 32, 51, .28); text-align: center; display: grid; gap: 10px; justify-items: center; animation: pop .18s ease-out; }
+@keyframes pop { from { transform: scale(.94); opacity: .5; } to { transform: none; opacity: 1; } }
+.d-icon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px; background: #FDECEA; color: var(--red); }
+.dialog-box.alerta .d-icon { background: var(--yellow-50); color: var(--yellow-700); }
+.dialog-box.info .d-icon { background: var(--violet-50); color: var(--violet-600); }
+.dialog-box.sucesso .d-icon { background: var(--green-50); color: var(--green); }
+.dialog-box h2 { font-size: 19px; }
+.dialog-box p { color: var(--muted); white-space: pre-line; }
+.d-btns { display: flex; gap: 10px; width: 100%; margin-top: 10px; }
+.d-btns .btn { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .dialog-box { animation: none; } }
+
+/* ---------- Saiba como funciona ---------- */
+.how h3 { font-size: 16px; margin-top: 4px; }
+.how-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.how-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--petrol-50); color: var(--petrol); }
+.how-note .ico { margin-top: 3px; }
+
 .toasts { position: fixed; left: 16px; right: 16px; bottom: calc(var(--bottom-h) + var(--safe-b) + 12px); z-index: 200; display: grid; gap: 8px; pointer-events: none; }
 .toast { display: flex; gap: 10px; align-items: flex-start; background: #172033; color: #fff; padding: 14px 16px; border-radius: 14px; box-shadow: var(--shadow); font-size: 15px; animation: up .2s ease-out; }
 .toast .ico { color: #7EE2B8; margin-top: 2px; }
@@ -400,6 +427,7 @@ textarea { resize: vertical; min-height: 120px; }
   .final-bar .btns { grid-template-columns: auto auto; }
   .final-bar .foot { grid-column: 1 / -1; }
   .chosen-bar { grid-template-columns: 1fr auto; align-items: center; }
+  .crumb { padding: 16px 24px 0; }
   .modal { align-items: center; padding: 24px; }
   .modal-box { max-width: 640px; border-radius: 20px; max-height: calc(100dvh - 48px); padding-bottom: 0; }
   .modal-box.full { max-width: 980px; height: auto; max-height: calc(100dvh - 48px); border-radius: 20px; }
@@ -434,8 +462,6 @@ textarea { resize: vertical; min-height: 120px; }
   .bottom-nav { display: none; }
   .main { padding-bottom: 0; }
   .topbar { padding: 0 32px; min-height: 68px; background: rgba(247,248,252,.92); }
-  .crumb { align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
-  .crumb strong { color: var(--text); }
   .proto-tag, .user-txt { display: block; }
   .view { padding: 32px 32px 48px; }
   .split { grid-template-columns: repeat(12, 1fr); gap: 24px; align-items: start; }
@@ -446,12 +472,16 @@ textarea { resize: vertical; min-height: 120px; }
   .g3 { grid-template-columns: repeat(3, 1fr); }
   .toasts { bottom: 24px; }
   .auth { flex-direction: row; }
-  .auth-side { flex: 1.1; padding: 48px 56px; align-content: space-between; background: #fff; border-right: 1px solid var(--border); }
+  .auth-side { flex: 1.1; padding: 48px 56px; grid-template-rows: auto 1fr; background: #fff; border-right: 1px solid var(--border); }
+  .auth-copy { align-self: center; max-width: 620px; }
+  .auth-points-row { display: flex; align-items: center; gap: 24px; }
+  .auth-points-row .auth-points { flex: 1; min-width: 0; }
   .auth-copy h1 { font-size: 36px; max-width: 520px; }
   .lead { font-size: 18px; max-width: 520px; }
   .auth-points { display: grid; }
   .auth-illu { display: block; }
-  .auth-illu .hero-illu { display: block; width: 300px; }
+  .auth-illu { flex-shrink: 0; }
+  .auth-illu .hero-illu { display: block; width: 210px; }
   .auth-main { flex: 1; align-items: center; padding: 32px; }
 }
 .tone-green { background: #EAF4EE; color: #2F6B4A; }

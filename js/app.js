@@ -37,7 +37,7 @@
   /* ---------- Armazenamento ---------- */
   const store = {
     get(k, d) { try { const v = localStorage.getItem('mia_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('mia_' + k, JSON.stringify(v)); return true; } catch { toast('Armazenamento do navegador cheio. Remova arquivos grandes.', 'x'); return false; } },
+    set(k, v) { try { localStorage.setItem('mia_' + k, JSON.stringify(v)); return true; } catch { alertBox('O armazenamento do navegador está cheio. Remova arquivos grandes e tente novamente.', { title: 'Não foi possível salvar' }); return false; } },
     del(k) { try { localStorage.removeItem('mia_' + k); } catch { } }
   };
   const hashPw = (s) => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return 'h' + (h >>> 0).toString(16); };
@@ -73,6 +73,44 @@
 
   /* ---------- Helpers de UI ---------- */
   function toast(msg, ic = 'check') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${icon(ic, 20)}<span>${esc(msg)}</span>`; $('#toasts').append(t); setTimeout(() => t.remove(), 4200); }
+  /* Diálogos de alerta: todo erro, aviso ou confirmação aparece em janela modal */
+  const DIALOG_TONE = { erro: ['x', 'Verifique as informações'], alerta: ['alert', 'Atenção'], info: ['info', 'Aviso'], sucesso: ['check', 'Pronto!'] };
+  let dialogResolve = null, dialogCancelable = false, dialogReturn = null;
+  const dialogOpen = () => !$('#dialog').classList.contains('hidden');
+  function dialog({ msg, title, tone = 'erro', ok = 'Entendi', cancel = null, danger = false }) {
+    if (dialogResolve) closeDialog(false);
+    return new Promise((resolve) => {
+      dialogResolve = resolve; dialogCancelable = !!cancel; dialogReturn = document.activeElement;
+      const [ic, def] = DIALOG_TONE[tone] || DIALOG_TONE.erro;
+      $('#dialogBox').className = `dialog-box ${danger ? 'danger' : tone}`;
+      $('#dialogBox').innerHTML = `<span class="d-icon">${icon(danger ? 'trash' : ic, 26)}</span><h2 id="dialogTitle">${esc(title || def)}</h2><p id="dialogMsg">${esc(msg)}</p>
+        <div class="d-btns">${cancel ? `<button type="button" class="btn" data-d="0">${esc(cancel)}</button>` : ''}<button type="button" class="btn ${danger ? 'danger-solid' : 'primary'}" data-d="1">${esc(ok)}</button></div>`;
+      $('#dialog').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+      setTimeout(() => $(`#dialogBox [data-d="${danger ? 0 : 1}"]`)?.focus(), 30);
+    });
+  }
+  function closeDialog(val) {
+    if (!dialogResolve) return;
+    const r = dialogResolve; dialogResolve = null;
+    $('#dialog').classList.add('hidden'); $('#dialogBox').innerHTML = '';
+    if (!modalOpen()) document.body.style.overflow = '';
+    if (dialogReturn && document.contains(dialogReturn)) dialogReturn.focus();
+    r(val);
+  }
+  const alertBox = (msg, o = {}) => dialog({ msg, ...o });
+  const confirmBox = (msg, o = {}) => dialog({ msg, tone: 'alerta', ok: 'Confirmar', cancel: 'Cancelar', ...o });
+  $('#dialog').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-d]');
+    if (b) closeDialog(b.dataset.d === '1');
+    else if (e.target.classList.contains('modal-backdrop')) closeDialog(!dialogCancelable);
+  });
+  $('#dialog').addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const btns = $$('#dialogBox button'); if (!btns.length) return;
+    const i = btns.indexOf(document.activeElement);
+    e.preventDefault(); btns[(i + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].focus();
+  });
+
   const modalOpen = () => !$('#modal').classList.contains('hidden');
   function openModal(html, cls = '') {
     if (!modalOpen()) history.pushState({ modal: 1 }, '', location.href);
@@ -88,7 +126,11 @@
   }
   window.addEventListener('popstate', () => { if (modalOpen()) hideModal(); });
   $('#modal').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeModal(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalOpen()) closeModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (dialogOpen()) { e.preventDefault(); closeDialog(!dialogCancelable); return; }
+    if (modalOpen()) closeModal();
+  });
   const mHead = (title, sub = '') => `<div class="m-head"><div style="min-width:0"><h2>${title}</h2>${sub ? `<p class="muted small" style="margin-top:2px">${sub}</p>` : ''}</div><button class="x" data-close aria-label="Fechar">${icon('x', 18)}</button></div>`;
   const initials = (n) => { const p = (n || '?').trim().split(/\s+/); return (p.length > 1 ? p[0][0] + p[1][0] : p[0].slice(0, 2)).toUpperCase(); };
   const avatarHTML = (u) => u.foto ? `<img src="${u.foto}" alt="">` : esc(initials(u.nome));
@@ -119,7 +161,7 @@
     const m = $('#userMenu'); const open = m.classList.toggle('hidden') === false;
     $('#userBtn').setAttribute('aria-expanded', open);
     m.innerHTML = `<a href="#/perfil" role="menuitem">${icon('user')}Perfil e escola</a><a href="#/enviar" role="menuitem">${icon('upload')}Enviar material para a rede</a><button role="menuitem" id="resetBtn">${icon('refresh')}Restaurar demonstração</button><button role="menuitem" id="logoutBtn">${icon('logout')}Sair</button>`;
-    $('#resetBtn').onclick = () => { if (!confirm('Restaurar a conta da Marina, o rascunho e os materiais de exemplo?')) return; seed(true); store.del(k('draft')); user = users().find((u) => u.id === user.id); refreshChrome(); go('#/inicio'); toast('Demonstração restaurada.'); };
+    $('#resetBtn').onclick = async () => { if (!(await confirmBox('A conta da Marina, o rascunho e os materiais de exemplo voltarão ao estado inicial.', { title: 'Restaurar demonstração?', ok: 'Restaurar' }))) return; seed(true); store.del(k('draft')); user = users().find((u) => u.id === user.id); refreshChrome(); go('#/inicio'); toast('Demonstração restaurada.'); };
     $('#logoutBtn').onclick = logout;
   });
   document.addEventListener('click', () => { $('#userMenu').classList.add('hidden'); $('#userBtn').setAttribute('aria-expanded', 'false'); });
@@ -131,7 +173,6 @@
     $('#loginEmail').value = b.dataset.email; $('#loginSenha').value = b.dataset.senha;
     [$('#loginEmail'), $('#loginSenha')].forEach((i) => { i.classList.remove('flash'); void i.offsetWidth; i.classList.add('flash'); });
     $$('.demo-user').forEach((x) => x.classList.toggle('filled', x === b));
-    $('#authError').textContent = '';
     $('#loginBtn').focus();
   });
   $('#authTabs').addEventListener('click', (e) => {
@@ -139,23 +180,62 @@
     $$('#authTabs .tab').forEach((t) => { t.classList.toggle('active', t === b); t.setAttribute('aria-selected', t === b); });
     $('#loginForm').classList.toggle('hidden', b.dataset.tab !== 'login');
     $('#registerForm').classList.toggle('hidden', b.dataset.tab !== 'register');
-    $('#authError').textContent = '';
   });
   $('#loginForm').addEventListener('submit', (e) => {
     e.preventDefault(); const f = new FormData(e.target);
-    if (!f.get('email') || !f.get('senha')) { $('#authError').textContent = 'Informe e-mail e senha (ou toque na conta de demonstração).'; return; }
+    if (!f.get('email') || !f.get('senha')) { alertBox('Informe e-mail e senha (ou toque na conta de demonstração).', { title: 'Dados incompletos' }); return; }
     const u = users().find((x) => x.email.toLowerCase() === String(f.get('email')).toLowerCase().trim());
-    if (!u || u.senha !== hashPw(f.get('senha'))) { $('#authError').textContent = 'E-mail ou senha inválidos.'; return; }
+    if (!u || u.senha !== hashPw(f.get('senha'))) { alertBox('E-mail ou senha inválidos. Confira os dados ou use "Esqueci minha senha".', { title: 'Não foi possível entrar' }); return; }
     store.set('session', u.id); e.target.reset(); location.hash = '#/inicio'; boot();
   });
+  /* E-mail já cadastrado: avisa assim que o campo é preenchido e também ao enviar */
+  const emailTaken = (email) => !!email && users().some((u) => u.email.toLowerCase() === email.toLowerCase());
+  async function avisarEmailCadastrado(email) {
+    const irLogin = await confirmBox(`Já existe uma conta com o e-mail ${email}. Entre com essa conta ou use outro e-mail para criar uma nova.`, { title: 'E-mail já cadastrado', ok: 'Ir para o login', cancel: 'Usar outro e-mail' });
+    if (irLogin) { $('#authTabs [data-tab="login"]').click(); $('#loginEmail').value = email; $('#loginSenha').focus(); }
+    else { $('#regEmail').select(); }
+  }
+  $('#regEmail').addEventListener('change', () => { const email = $('#regEmail').value.trim(); if (emailTaken(email)) avisarEmailCadastrado(email); });
   $('#registerForm').addEventListener('submit', (e) => {
     e.preventDefault(); const f = new FormData(e.target);
     const email = String(f.get('email')).trim();
-    if (!f.get('nome') || !email || String(f.get('senha')).length < 6) { $('#authError').textContent = 'Preencha nome, e-mail e senha com 6+ caracteres.'; return; }
-    if (users().some((u) => u.email.toLowerCase() === email.toLowerCase())) { $('#authError').textContent = 'Já existe uma conta com este e-mail.'; return; }
+    if (emailTaken(email)) { avisarEmailCadastrado(email); return; }
+    if (!f.get('nome') || !email || String(f.get('senha')).length < 6) { alertBox('Preencha nome, e-mail e senha com pelo menos 6 caracteres.', { title: 'Dados incompletos' }); return; }
     const u = { id: uid('u'), email, senha: hashPw(f.get('senha')), nome: String(f.get('nome')).trim(), disciplinas: String(f.get('disciplina') || '').trim(), formacao: '', bio: '', foto: null, escola: { nome: String(f.get('escola') || '').trim(), cidade: '', uf: '', rede: '', segmentos: '', logo: null } };
     saveUser(u); store.set('session', u.id); e.target.reset(); location.hash = '#/perfil'; boot(); toast('Conta criada! Complete seu perfil e os dados da escola.');
   });
+  /* Recuperar senha (simulado) */
+  $('#forgotBtn').onclick = () => {
+    openModal(`${mHead('Recuperar senha', 'Enviaremos as instruções para o seu e-mail')}
+      <form id="forgotForm" novalidate><div class="m-body"><label class="field">E-mail cadastrado<input type="email" id="forgotEmail" autocomplete="email" placeholder="voce@escola.edu.br" value="${esc($('#loginEmail').value.trim())}" autofocus></label></div>
+      <div class="m-foot"><button type="button" class="btn sm" data-close>Cancelar</button><button type="submit" class="btn sm primary">${icon('mail', 18)}Enviar</button></div></form>`);
+    $('#forgotForm').onsubmit = (e) => {
+      e.preventDefault();
+      const email = $('#forgotEmail').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { alertBox('Informe um e-mail válido para recuperar a senha.', { title: 'E-mail inválido' }).then(() => $('#forgotEmail')?.focus()); return; }
+      closeModal();
+      alertBox('Dados enviados para o seu e-mail. Acesse-o para recuperar sua senha.\n\nOBS: Essa aplicação é um protótipo.', { tone: 'sucesso', title: 'Verifique seu e-mail', ok: 'Ok' });
+    };
+  };
+
+  /* Saiba como funciona */
+  $('#howBtn').innerHTML = `${icon('info', 18)}Saiba como funciona`;
+  $('#howBtn').onclick = () => openModal(`${mHead('Como a MetodologIA funciona', 'Planejamento de aulas com metodologias ativas')}
+    <div class="m-body how">
+      <p>A <strong>MetodologIA</strong> é um espaço digital que apoia professoras e professores a transformar uma ideia em uma aula prática, participativa e alinhada à <strong>BNCC</strong>. Neste protótipo, o foco é <strong>Matemática do Ensino Médio</strong>.</p>
+      <h3>Do pedido aos materiais em quatro etapas</h3>
+      <ol class="how-steps">
+        <li><strong>Sua ideia.</strong> Descreva a aula do seu jeito. A plataforma identifica conteúdo, turma, duração e objetivo.</li>
+        <li><strong>Refinamento.</strong> Responda três perguntas rápidas sobre conteúdo, recursos disponíveis e produto final.</li>
+        <li><strong>Propostas.</strong> Compare três caminhos de aula, cada um com uma metodologia ativa e a estrutura em minutos.</li>
+        <li><strong>Seus materiais.</strong> Receba planejamento, apresentação, roteiro, rubrica, quiz e outros materiais para revisar, ajustar, imprimir ou baixar.</li>
+      </ol>
+      <p>Você também pode guardar aulas em <strong>Minhas aulas</strong> e explorar <strong>Modelos</strong>: metodologias, habilidades da BNCC e uma rede de professores que compartilham materiais.</p>
+      <p class="how-note">${icon('shield', 18)}<span>A IA inspira o planejamento. <strong>Você tem a palavra final.</strong> Revise sempre o conteúdo antes de usar com a turma.</span></p>
+      <p class="muted small">Este é um protótipo navegável: as sugestões são simuladas por um motor de regras, não há login real e os dados ficam salvos apenas neste navegador. Para testar, use o acesso de demonstração.</p>
+    </div>
+    <div class="m-foot"><button class="btn sm primary" data-close autofocus>Entendi</button></div>`);
+
   function logout() { store.del('session'); user = null; location.hash = ''; boot(); }
 
   function boot() {
@@ -182,7 +262,7 @@
     const [raw, param] = location.hash.replace(/^#\//, '').split('/');
     const name = ROUTES[raw] ? raw : 'inicio';
     $$('#sideNav a, #bottomNav a, #sideHelp').forEach((a) => a.classList.toggle('active', a.dataset.route === name));
-    $('#crumb').innerHTML = `Espaço do professor ${icon('chevron', 14)} <strong>${ROUTES[name][0]}</strong>`;
+    $('#crumb').innerHTML = `<span>Espaço do professor</span>${icon('chevron', 14)}<strong aria-current="page">${ROUTES[name][0]}</strong>`;
     document.title = `${ROUTES[name][0]} · MetodologIA`;
     window.scrollTo(0, 0);
     ROUTES[name][1]($('#view'), param ? decodeURIComponent(param) : null);
@@ -258,7 +338,6 @@
           <div class="chips" id="ctxChips" aria-live="polite"></div>
           <div class="subtle-title" style="margin-top:6px">${icon('bulb', 18)}Sugestões rápidas</div>
           <div class="chips" id="rapidas">${Object.keys(RAPIDAS).map((r) => `<button type="button" class="chip" aria-pressed="${(d.rapidas || []).includes(r)}" data-r="${r}"><span class="mark">${icon((d.rapidas || []).includes(r) ? 'check' : 'plus', 16)}</span>${r}</button>`).join('')}</div>
-          <p class="hint-err hidden" id="ideaErr">${icon('x', 16)}Descreva um pouco mais a sua aula (pelo menos 15 caracteres).</p>
           <div class="actions"><button class="btn" id="resetIdeia">${icon('refresh')}Começar do zero</button><button class="btn primary" id="gerar">${icon('sparkles')}Gerar sugestões de aula</button></div>
         </section>
         <aside class="aside-card col-4" aria-label="Dicas">
@@ -276,7 +355,6 @@
       const ctx = Aula.contexto(ta.value);
       $('#ctxChips').innerHTML = ctxChips(ctx);
       $('#count').textContent = `${ta.value.length}/2000`;
-      $('#ideaErr').classList.add('hidden');
       setDraft({ ...(getDraft() || {}), step: 'ideia', texto: ta.value, rapidas });
       $('#draftStatus').textContent = 'Rascunho salvo'; $('#draftStatus').classList.add('ok');
       return ctx;
@@ -294,7 +372,7 @@
     });
     $('#resetIdeia').onclick = () => { ta.value = ''; rapidas = []; $$('#rapidas .chip').forEach((c) => { c.setAttribute('aria-pressed', 'false'); c.querySelector('.mark').innerHTML = icon('plus', 16); }); store.del(k('draft')); sync(); ta.focus(); };
     $('#gerar').onclick = () => {
-      if (ta.value.trim().length < 15) { $('#ideaErr').classList.remove('hidden'); ta.focus(); return; }
+      if (ta.value.trim().length < 15) { alertBox('Descreva um pouco mais a sua aula (pelo menos 15 caracteres).', { title: 'Conte um pouco mais' }).then(() => ta.focus()); return; }
       const ctx = Aula.contexto(ta.value);
       if (!ctx.minutos) ctx.minutos = 100;
       if (!ctx.turma) { ctx.serie = ctx.topico ? TOPICOS[ctx.topico].serie : 1; ctx.turma = `${ctx.serie}º ano do Ensino Médio`; }
@@ -351,7 +429,6 @@
             <h3 aria-hidden="true"><span class="q-n">${i + 1}</span>${esc(q.titulo)}</h3><p class="sel" aria-live="polite"></p>
             <div class="chips">${q.opcoes.map((o) => `<button type="button" class="chip" data-o="${esc(o)}"><span class="mark"></span>${esc(o)}</button>`).join('')}</div></fieldset>`).join('')}
           <div class="actions"><a class="btn" href="#/criar/ideia">${icon('back')}Voltar e editar pedido</a><button class="btn primary" id="construir">${icon('sparkles')}Construir propostas de aula</button></div>
-          <p class="hint-err hidden" id="refErr" style="justify-content:flex-end;margin-top:8px">${icon('x', 16)}Selecione ao menos uma opção em cada pergunta.</p>
         </section>
         <aside class="aside-card tint col-4" aria-label="Seu pedido">
           <div class="mini-user"><span class="avatar">${avatarHTML(user)}</span><div><strong>Sua ideia, ${esc(firstName())}</strong><p class="muted small">O ponto de partida</p></div></div>
@@ -363,15 +440,11 @@
         </aside>
       </div>`;
     const paint = () => {
-      let ok = true;
       $$('.q', v).forEach((f) => {
         const sel = refine[f.dataset.q];
         $$('.chip', f).forEach((c) => { const on = sel.includes(c.dataset.o); c.setAttribute('aria-pressed', on); c.querySelector('.mark').innerHTML = icon(on ? 'check' : 'plus', 16); });
         $('.sel', f).innerHTML = sel.length ? `Selecionado: ${esc(Aula.juntar(sel))}` : `<span class="hint-err">${icon('x', 14)}Nenhuma opção selecionada</span>`;
-        if (!sel.length) ok = false;
       });
-      $('#construir').disabled = !ok;
-      $('#refErr').classList.toggle('hidden', ok);
       setDraft({ ...getDraft(), step: 'refinar', refine });
     };
     $('.q-card', v).addEventListener('click', (e) => {
@@ -380,7 +453,9 @@
       refine[id] = refine[id].includes(o) ? refine[id].filter((x) => x !== o) : [...refine[id], o];
       paint();
     });
-    $('#construir').onclick = () => { setDraft({ ...getDraft(), refine, propostas: null }); go('#/criar/processando'); };
+    $('#construir').onclick = () => {
+      if (qs.some((q) => !refine[q.id].length)) { alertBox('Selecione ao menos uma opção em cada pergunta para construir as propostas.', { title: 'Faltam respostas' }); return; }
+      setDraft({ ...getDraft(), refine, propostas: null }); go('#/criar/processando'); };
     paint();
   }
 
@@ -512,7 +587,7 @@
     });
     $$('[data-rev]', v).forEach((b) => (b.onclick = () => openPreview(b.dataset.rev)));
     $$('[data-act]', v).forEach((b) => (b.onclick = () => openEditor(b.dataset.act, () => telaMateriais(v, getDraft()))));
-    $('#baixar').onclick = () => toast('Materiais preparados para download. Revise o conteúdo antes de utilizar com a turma.', 'download');
+    $('#baixar').onclick = () => alertBox('Materiais preparados para download. Revise o conteúdo antes de utilizar com a turma.', { tone: 'info', title: 'Materiais preparados' });
     $('#salvar').onclick = () => {
       const cur = getDraft(); const aulas = getAulas();
       const item = { id: cur.savedId || uid('aula'), titulo: cur.escolhida.titulo, metodologia: cur.custom.metodologia === cur.escolhida.metodologia ? cur.escolhida.metodologiaLabel : METODOLOGIAS[cur.custom.metodologia].nome, turma: cur.ctx.turma, minutos: cur.custom.minutos, cor: cur.escolhida.cor, icone: cur.escolhida.icone, data: new Date().toISOString(), draft: { ...cur, step: 'materiais' } };
@@ -529,7 +604,7 @@
     openModal(`${mHead(`${m.nome}`, `${esc(d.escolhida.titulo)} · ${m.fmt}`)}<div class="preview-body"><div class="doc">${html}</div></div>
       <div class="m-foot"><button class="btn sm" id="pPrint">${icon('printer', 18)}Imprimir / PDF</button><button class="btn sm" id="pDoc">${icon('download', 18)}Baixar este material</button><button class="btn sm primary" data-close>${icon('check', 18)}Revisado</button></div>`, 'full');
     const full = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.nome)}</title><style>body{margin:0;padding:16px}${DOC_CSS}</style></head><body><div class="doc">${html}</div></body></html>`;
-    $('#pPrint').onclick = () => { const w = window.open('', '_blank'); if (!w) { toast('Permita pop-ups para imprimir.', 'x'); return; } w.document.write(full); w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 400); };
+    $('#pPrint').onclick = () => { const w = window.open('', '_blank'); if (!w) { alertBox('Permita pop-ups neste site para imprimir ou salvar em PDF.', { tone: 'alerta', title: 'Impressão bloqueada' }); return; } w.document.write(full); w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 400); };
     $('#pDoc').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + full], { type: 'application/msword' })); a.download = `${m.nome} - ${d.escolhida.titulo}.doc`.replace(/[\\/:*?"<>|]/g, ''); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Download iniciado.', 'download'); };
   }
 
@@ -570,7 +645,7 @@
         $('#rubList').addEventListener('input', (e) => { if (e.target.dataset.n) rub[e.target.dataset.n].nome = e.target.value; if (e.target.dataset.dsc) rub[e.target.dataset.dsc].desc = e.target.value; });
         $('#rubList').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (b) { rub.splice(+b.dataset.rm, 1); paint(); } });
         $('#rubAdd').onclick = () => { rub.push({ nome: 'Novo critério', desc: 'Descreva o que será observado.' }); paint(); };
-        $('#edSave').onclick = () => { rub = rub.filter((r) => r.nome.trim()); if (rub.length < 2) { toast('A rubrica precisa de pelo menos 2 critérios.', 'x'); return; } save({ rubrica: rub }); };
+        $('#edSave').onclick = () => { rub = rub.filter((r) => r.nome.trim()); if (rub.length < 2) { alertBox('A rubrica precisa de pelo menos 2 critérios.', { title: 'Rubrica incompleta' }); return; } save({ rubrica: rub }); };
       },
       observacoes: () => {
         openModal(`${mHead('Observações para a turma', 'Aparecem na folha de instruções, no roteiro e no planejamento')}<div class="m-body"><label class="field">Observações<textarea id="edTxt" autofocus placeholder="Ex.: Tragam embalagens limpas de casa. Grupos de 4 já definidos no mural.">${esc(c.observacoes)}</textarea></label></div>${foot}`);
@@ -586,7 +661,7 @@
   const lessonCard = (a) => `<article class="card lesson" data-aula="${a.id}"><div class="row"><span class="tag ${a.cor === 'yellow' ? 'yellow' : a.cor === 'violet' ? 'violet' : 'green'}">${icon(a.icone, 14)}${esc(a.metodologia)}</span></div><h3>${esc(a.titulo)}</h3><p class="muted small">${esc(a.turma)} · ${a.minutos} min · salva em ${fmtDate(a.data)}</p><div class="btns"><button class="btn sm primary" data-open="${a.id}">${icon('eye', 16)}Abrir materiais</button><button class="btn sm danger" data-del="${a.id}" aria-label="Excluir ${esc(a.titulo)}">${icon('trash', 16)}Excluir</button></div></article>`;
   function bindLessonCards(root, rerender) {
     $$('[data-open]', root).forEach((b) => (b.onclick = () => { const a = getAulas().find((x) => x.id === b.dataset.open); if (a) { setDraft(a.draft); go('#/criar/materiais'); } }));
-    $$('[data-del]', root).forEach((b) => (b.onclick = () => { if (!confirm('Excluir esta aula de "Minhas aulas"?')) return; setAulas(getAulas().filter((x) => x.id !== b.dataset.del)); toast('Aula excluída.'); rerender(); }));
+    $$('[data-del]', root).forEach((b) => (b.onclick = async () => { if (!(await confirmBox('Esta aula será removida de "Minhas aulas". Essa ação não pode ser desfeita.', { title: 'Excluir aula?', ok: 'Excluir', danger: true }))) return; setAulas(getAulas().filter((x) => x.id !== b.dataset.del)); toast('Aula excluída.'); rerender(); }));
   }
   function viewAulas(v) {
     const aulas = getAulas();
@@ -664,7 +739,7 @@
       ${m.autorId === user.id ? `<button class="btn danger block" id="delM">${icon('trash')}Excluir material</button>` : ''}</div>`);
     $('#dl')?.addEventListener('click', () => { const a = document.createElement('a'); a.href = m.fileData; a.download = m.fileName; a.click(); });
     $('#inspire').onclick = () => startWith(`Preciso de uma aula ${t ? `sobre ${t.nome.split(':')[0].toLowerCase()} ` : ''}inspirada em "${m.titulo}"${m.serie ? ` para o ${m.serie}º ano do Ensino Médio` : ''}, com duração de 100 minutos.`);
-    $('#delM')?.addEventListener('click', () => { if (!confirm('Excluir este material da rede?')) return; setMats(getMats().filter((x) => x.id !== m.id)); closeModal(); rerender(); toast('Material excluído.'); });
+    $('#delM')?.addEventListener('click', async () => { if (!(await confirmBox('O material deixará de aparecer na rede de professores. Essa ação não pode ser desfeita.', { title: 'Excluir material?', ok: 'Excluir', danger: true }))) return; setMats(getMats().filter((x) => x.id !== m.id)); closeModal(); rerender(); toast('Material excluído.'); });
   }
 
   /* =========================================================
@@ -681,7 +756,6 @@
         <label>Descrição<textarea name="descricao" required placeholder="Como funciona, para quem é indicada, resultados e dicas"></textarea></label>
         <label>Tags<input name="tags" placeholder="Separadas por vírgula"></label>
         <div class="field">Arquivo (opcional)<div class="dropzone" id="drop" tabindex="0" role="button">${icon('upload', 26)}<br><strong style="color:var(--violet-600)">Escolha um arquivo</strong> ou arraste aqui<br><span class="small">Até 1,5 MB fica disponível para download no protótipo</span></div><input type="file" id="fi" hidden><span id="fInfo" class="small"></span></div>
-        <p class="hint-err hidden" id="mErr">${icon('x', 16)}Preencha título, metodologia e descrição.</p>
         <div class="actions"><a class="btn" href="#/modelos/rede">${icon('back')}Voltar para a rede</a><button class="btn primary" type="submit">${icon('upload')}Publicar na rede</button></div>
       </form>`;
     const setFile = (f) => { file = f; $('#fInfo').textContent = f ? `Arquivo: ${f.name} (${fmtSize(f.size)})` : ''; };
@@ -693,7 +767,7 @@
     $('#drop').ondrop = (e) => { e.preventDefault(); $('#drop').classList.remove('drag'); setFile(e.dataTransfer.files[0]); };
     $('#mf').onsubmit = async (e) => {
       e.preventDefault(); const f = new FormData(e.target);
-      if (!f.get('titulo').trim() || !f.get('metodologia') || !f.get('descricao').trim()) { $('#mErr').classList.remove('hidden'); return; }
+      if (!f.get('titulo').trim() || !f.get('metodologia') || !f.get('descricao').trim()) { alertBox('Preencha título, metodologia e descrição para publicar o material.', { title: 'Dados incompletos' }); return; }
       const m = { id: uid('mat'), autorId: user.id, autor: user.nome, escola: user.escola?.nome || '', titulo: f.get('titulo').trim(), metodologia: f.get('metodologia'), topico: f.get('topico'), serie: +f.get('serie'), tipo: f.get('tipo'), area: 'matematica', nivel: 'medio', descricao: f.get('descricao').trim(), tags: f.get('tags').split(',').map((x) => x.trim()).filter(Boolean), curtidas: 0, data: new Date().toISOString().slice(0, 10) };
       if (file) { m.fileName = file.name; m.fileSize = file.size; m.fileType = file.type; if (file.size <= MAX_FILE) m.fileData = await readFile(file); }
       if (setMats([m, ...getMats()])) { toast('Material publicado na rede de professores.'); go('#/modelos/rede'); }
@@ -740,15 +814,15 @@
           <label>Segmentos<input name="es" value="${esc(e.segmentos || '')}"></label>
           <button class="btn primary block" type="submit">${icon('save')}Salvar alterações</button></section>
       </form>`;
-    const bind = (btn, inp, rm, prev, set, ph) => { $(btn).onclick = () => $(inp).click(); $(inp).onchange = async () => { const f = $(inp).files[0]; if (!f) return; const d = await resizeImage(f); if (!d) { toast('Imagem inválida.', 'x'); return; } set(d); $(prev).innerHTML = `<img src="${d}" alt="">`; }; $(rm).onclick = () => { set(null); $(prev).innerHTML = ph; }; };
+    const bind = (btn, inp, rm, prev, set, ph) => { $(btn).onclick = () => $(inp).click(); $(inp).onchange = async () => { const f = $(inp).files[0]; if (!f) return; const d = await resizeImage(f); if (!d) { alertBox('Não foi possível ler esta imagem. Escolha um arquivo PNG ou JPG.', { title: 'Imagem inválida' }); return; } set(d); $(prev).innerHTML = `<img src="${d}" alt="">`; }; $(rm).onclick = () => { set(null); $(prev).innerHTML = ph; }; };
     bind('#fb', '#fi', '#fr', '#fp', (d) => (foto = d), esc(initials(user.nome)));
     bind('#lb', '#li', '#lr', '#lp', (d) => (logo = d), icon('home', 28));
     $('#pf').onsubmit = (ev) => {
       ev.preventDefault(); const f = new FormData(ev.target); const email = f.get('email').trim();
-      if (!f.get('nome').trim() || !email) { toast('Nome e e-mail são obrigatórios.', 'x'); return; }
-      if (users().some((u) => u.id !== user.id && u.email.toLowerCase() === email.toLowerCase())) { toast('Este e-mail já está em uso.', 'x'); return; }
+      if (!f.get('nome').trim() || !email) { alertBox('Nome e e-mail são obrigatórios.', { title: 'Dados incompletos' }); return; }
+      if (users().some((u) => u.id !== user.id && u.email.toLowerCase() === email.toLowerCase())) { alertBox('Este e-mail já está em uso por outra conta.', { title: 'E-mail já cadastrado' }); return; }
       const u = { ...user, nome: f.get('nome').trim(), email, disciplinas: f.get('disciplinas').trim(), formacao: f.get('formacao').trim(), bio: f.get('bio').trim(), foto, escola: { nome: f.get('en').trim(), cidade: f.get('ec').trim(), uf: f.get('eu').trim().toUpperCase(), rede: f.get('er'), segmentos: f.get('es').trim(), logo } };
-      if (f.get('senha')) { if (f.get('senha').length < 6) { toast('A senha precisa de 6+ caracteres.', 'x'); return; } u.senha = hashPw(f.get('senha')); }
+      if (f.get('senha')) { if (f.get('senha').length < 6) { alertBox('A nova senha precisa ter pelo menos 6 caracteres.', { title: 'Senha muito curta' }); return; } u.senha = hashPw(f.get('senha')); }
       if (saveUser(u)) { refreshChrome(); toast('Perfil atualizado.'); }
     };
   }

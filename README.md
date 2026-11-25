@@ -14,7 +14,9 @@ Usuária de demonstração: **Marina** — `marina@metodologia.app` / `123456` (
 
 ## Funcionalidades
 
-**Login genérico** para qualquer docente. Ao tocar no cartão "Acesso de demonstração", e-mail e senha são preenchidos automaticamente.
+**Login genérico** para qualquer docente. Ao tocar no cartão "Acesso de demonstração", e-mail e senha são preenchidos automaticamente. "Esqueci minha senha" simula o envio de instruções por e-mail, e "Saiba como funciona" abre uma explicação do projeto.
+
+**Alertas em janela modal**: erros, avisos e confirmações (excluir, restaurar) aparecem sempre em um diálogo modal. Mensagens de sucesso continuam em avisos rápidos no canto da tela.
 
 **Criar aula: fluxo em 5 telas** (com base nas telas do Figma):
 1. **Sua ideia**: campo livre com detecção automática de disciplina, turma, duração e objetivo; sugestões rápidas; caixa de sugestões ao digitar.
