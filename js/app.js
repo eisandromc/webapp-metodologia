@@ -7,7 +7,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const uid = (p) => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const SEED_VERSION = 'v3-fluxo-aula';
+  const SEED_VERSION = 'v4-perfil-atuacao';
   const DEFAULT_IDEIA = 'Preciso de uma aula prática sobre geometria espacial para o 2º ano do Ensino Médio, com duração de 100 minutos.';
   const MAX_FILE = 1.5 * 1024 * 1024;
 
@@ -43,14 +43,24 @@
   const hashPw = (s) => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return 'h' + (h >>> 0).toString(16); };
   const DEMO = [{ id: 'u_marina', nome: 'Marina', email: 'marina@metodologia.app', senha: '123456', papel: 'Professora de Matemática · Ensino Médio' }];
 
+  /* Níveis de ensino e disciplinas (componentes curriculares da BNCC) */
+  const NIVEIS = {
+    infantil: { nome: 'Educação Infantil', disc: ['O eu, o outro e o nós', 'Corpo, gestos e movimentos', 'Traços, sons, cores e formas', 'Escuta, fala, pensamento e imaginação', 'Espaços, tempos, quantidades, relações e transformações'] },
+    fund1: { nome: 'Ensino Fundamental · Anos Iniciais', disc: ['Língua Portuguesa', 'Matemática', 'Ciências', 'História', 'Geografia', 'Arte', 'Educação Física', 'Língua Inglesa', 'Ensino Religioso'] },
+    fund2: { nome: 'Ensino Fundamental · Anos Finais', disc: ['Língua Portuguesa', 'Matemática', 'Ciências', 'História', 'Geografia', 'Arte', 'Educação Física', 'Língua Inglesa', 'Ensino Religioso'] },
+    medio: { nome: 'Ensino Médio', disc: ['Língua Portuguesa', 'Matemática', 'Física', 'Química', 'Biologia', 'História', 'Geografia', 'Filosofia', 'Sociologia', 'Arte', 'Educação Física', 'Língua Inglesa', 'Língua Espanhola', 'Projeto de Vida'] },
+    eja: { nome: 'Educação de Jovens e Adultos (EJA)', disc: ['Língua Portuguesa', 'Matemática', 'Ciências', 'Física', 'Química', 'Biologia', 'História', 'Geografia', 'Filosofia', 'Sociologia', 'Arte', 'Educação Física', 'Língua Inglesa'] }
+  };
+  const discResumo = (atuacao) => [...new Set((atuacao || []).flatMap((a) => a.disciplinas))].join(', ');
+
   function seed(force) {
     if (store.get('seedVersion') === SEED_VERSION && !force) return;
     const list = store.get('users', []).filter((u) => !['u_demo', 'u_marina'].includes(u.id));
     const prev = store.get('users', []).find((u) => u.id === 'u_marina');
     list.push({
-      id: 'u_marina', email: 'marina@metodologia.app', senha: hashPw('123456'), nome: 'Marina', disciplinas: 'Matemática', formacao: 'Licenciatura em Matemática',
+      id: 'u_marina', email: 'marina@metodologia.app', senha: hashPw('123456'), nome: 'Marina', disciplinas: 'Matemática', atuacao: [{ nivel: 'medio', disciplinas: ['Matemática'] }], formacao: 'Licenciatura em Matemática',
       bio: 'Professora de Matemática do Ensino Médio há 12 anos. Leciona para três turmas com níveis diferentes e busca aulas mais práticas e participativas.',
-      foto: force ? null : prev?.foto || null, escola: { nome: 'Escola Estadual Aurora', cidade: 'Campinas', uf: 'SP', rede: 'Pública estadual', segmentos: 'Ensino Médio', logo: force ? null : prev?.escola?.logo || null }
+      foto: force ? null : prev?.foto || null, escola: { nome: 'Escola Estadual Aurora', cidade: 'Porto Alegre', uf: 'RS', rede: 'Pública estadual', segmentos: 'Ensino Médio', logo: force ? null : prev?.escola?.logo || null }
     });
     store.set('users', list);
     const own = store.get('materiais', []).filter((m) => !String(m.id).startsWith('seed'));
@@ -250,7 +260,8 @@
   function refreshChrome() {
     $('#topAvatar').innerHTML = avatarHTML(user);
     $('#topName').textContent = user.nome;
-    $('#topRole').textContent = user.disciplinas ? `Professora · ${user.disciplinas}` : 'Professor(a)';
+    const disc = user.atuacao?.length ? [...new Set(user.atuacao.flatMap((a) => a.disciplinas))] : (user.disciplinas ? [user.disciplinas] : []);
+    $('#topRole').textContent = disc.length ? `Professora · ${disc[0]}${disc.length > 1 ? ` +${disc.length - 1}` : ''}` : 'Professor(a)';
   }
 
   /* ---------- Rotas ---------- */
@@ -796,13 +807,14 @@
      ========================================================= */
   function viewPerfil(v) {
     const e = user.escola || {}; let foto = user.foto, logo = e.logo;
+    let atuacao = (user.atuacao || []).map((a) => ({ nivel: a.nivel, disciplinas: [...a.disciplinas] }));
+    const antigas = !user.atuacao && user.disciplinas ? user.disciplinas.split(/[,;/]| e /).map((x) => x.trim().toLowerCase()).filter(Boolean) : [];
     v.innerHTML = `<div class="page-head"><p class="eyebrow">Sua conta</p><h1>Perfil e escola</h1><p class="sub">A logo da escola aparece no cabeçalho dos materiais dos estudantes.</p></div>
       <form id="pf" class="grid g2" style="align-items:start" novalidate>
         <section class="card pad form"><h2 style="font-size:20px">Meus dados</h2>
           <div class="img-upload"><div class="preview round" id="fp">${foto ? `<img src="${foto}" alt="">` : esc(initials(user.nome))}</div><div class="chips"><button type="button" class="btn sm" id="fb">${icon('upload', 16)}Enviar foto</button><button type="button" class="btn sm danger" id="fr">Remover</button></div><input type="file" accept="image/*" id="fi" hidden></div>
           <label>Nome<input name="nome" value="${esc(user.nome)}" required></label>
           <label>E-mail<input type="email" name="email" value="${esc(user.email)}" required></label>
-          <label>Disciplinas<input name="disciplinas" value="${esc(user.disciplinas || '')}"></label>
           <label>Formação<input name="formacao" value="${esc(user.formacao || '')}"></label>
           <label>Sobre mim<textarea name="bio">${esc(user.bio || '')}</textarea></label>
           <label>Nova senha<input type="password" name="senha" placeholder="Deixe em branco para manter" autocomplete="new-password"></label></section>
@@ -811,9 +823,37 @@
           <label>Nome da escola<input name="en" value="${esc(e.nome || '')}"></label>
           <div class="grid" style="grid-template-columns:1fr 96px"><label>Cidade<input name="ec" value="${esc(e.cidade || '')}"></label><label>UF<input name="eu" maxlength="2" value="${esc(e.uf || '')}"></label></div>
           <label>Rede<select name="er">${['', 'Pública estadual', 'Pública municipal', 'Pública federal', 'Privada', 'Comunitária'].map((r) => `<option ${r === e.rede ? 'selected' : ''} value="${r}">${r || 'Selecione…'}</option>`).join('')}</select></label>
-          <label>Segmentos<input name="es" value="${esc(e.segmentos || '')}"></label>
-          <button class="btn primary block" type="submit">${icon('save')}Salvar alterações</button></section>
+          <label>Segmentos<input name="es" value="${esc(e.segmentos || '')}"></label></section>
+        <section class="card pad form atuacao" aria-labelledby="atTitle">
+          <div><h2 id="atTitle" style="font-size:20px">Onde eu leciono</h2><p class="muted small" style="margin-top:4px">Adicione cada nível de ensino em que você atua e selecione as disciplinas que ministra em cada um. Você pode escolher várias.</p></div>
+          ${antigas.length ? `<p class="at-hint">${icon('info', 18)}<span>No cadastro você informou: <strong>${esc(user.disciplinas)}</strong>. Adicione o nível de ensino para organizar suas disciplinas.</span></p>` : ''}
+          <div id="atList" class="at-list"></div>
+          <div class="at-add" id="atAdd"></div>
+        </section>
+        <div class="perfil-save"><button class="btn primary" type="submit">${icon('save')}Salvar alterações</button></div>
       </form>`;
+    const paintAt = () => {
+      $('#atList').innerHTML = atuacao.length ? atuacao.map((a, i) => `<fieldset class="at-item" data-i="${i}"><legend class="sr">${esc(NIVEIS[a.nivel].nome)}</legend>
+          <div class="at-head"><span class="ib">${icon('book', 20)}</span><div style="flex:1;min-width:0"><h3>${esc(NIVEIS[a.nivel].nome)}</h3><p class="muted small">${a.disciplinas.length ? `${a.disciplinas.length} ${a.disciplinas.length > 1 ? 'disciplinas selecionadas' : 'disciplina selecionada'}` : '<span class="hint-err">Selecione ao menos uma disciplina</span>'}</p></div>
+            <button type="button" class="btn sm danger" data-rm="${i}" aria-label="Remover ${esc(NIVEIS[a.nivel].nome)}">${icon('trash', 16)}<span class="at-rm-txt">Remover</span></button></div>
+          <div class="chips">${NIVEIS[a.nivel].disc.map((d) => { const on = a.disciplinas.includes(d); return `<button type="button" class="chip" aria-pressed="${on}" data-d="${esc(d)}"><span class="mark">${icon(on ? 'check' : 'plus', 16)}</span>${esc(d)}</button>`; }).join('')}</div>
+        </fieldset>`).join('') : `<div class="at-empty">${icon('book', 22)}<span>Nenhum nível de ensino adicionado ainda.</span></div>`;
+      const livres = Object.keys(NIVEIS).filter((n) => !atuacao.some((a) => a.nivel === n));
+      $('#atAdd').innerHTML = livres.length ? `<label class="field" style="flex:1;min-width:220px">Adicionar nível de ensino<select id="atSel"><option value="">Selecione o nível…</option>${livres.map((n) => `<option value="${n}">${esc(NIVEIS[n].nome)}</option>`).join('')}</select></label><button type="button" class="btn soft" id="atBtn">${icon('plus', 18)}Adicionar nível</button>`
+        : `<p class="muted small">Todos os níveis de ensino já foram adicionados.</p>`;
+    };
+    paintAt();
+    $('.atuacao', v).addEventListener('click', (ev) => {
+      const chip = ev.target.closest('.at-item .chip'), rm = ev.target.closest('[data-rm]');
+      if (chip) { const a = atuacao[+chip.closest('.at-item').dataset.i], d = chip.dataset.d; a.disciplinas = a.disciplinas.includes(d) ? a.disciplinas.filter((x) => x !== d) : [...a.disciplinas, d]; paintAt(); $(`.at-item[data-i="${atuacao.indexOf(a)}"] .chip[data-d="${CSS.escape(d)}"]`)?.focus(); return; }
+      if (rm) { const a = atuacao[+rm.dataset.rm]; confirmBox(`O nível "${NIVEIS[a.nivel].nome}" e as disciplinas selecionadas nele serão removidos do seu perfil.`, { title: 'Remover nível de ensino?', ok: 'Remover', danger: true }).then((ok) => { if (ok) { atuacao = atuacao.filter((x) => x !== a); paintAt(); } }); return; }
+      if (ev.target.closest('#atBtn')) {
+        const n = $('#atSel').value;
+        if (!n) { alertBox('Escolha um nível de ensino na lista antes de adicionar.', { tone: 'alerta', title: 'Selecione o nível' }).then(() => $('#atSel')?.focus()); return; }
+        atuacao.push({ nivel: n, disciplinas: NIVEIS[n].disc.filter((d) => antigas.includes(d.toLowerCase())) });
+        paintAt(); $(`.at-item[data-i="${atuacao.length - 1}"] .chip`)?.focus();
+      }
+    });
     const bind = (btn, inp, rm, prev, set, ph) => { $(btn).onclick = () => $(inp).click(); $(inp).onchange = async () => { const f = $(inp).files[0]; if (!f) return; const d = await resizeImage(f); if (!d) { alertBox('Não foi possível ler esta imagem. Escolha um arquivo PNG ou JPG.', { title: 'Imagem inválida' }); return; } set(d); $(prev).innerHTML = `<img src="${d}" alt="">`; }; $(rm).onclick = () => { set(null); $(prev).innerHTML = ph; }; };
     bind('#fb', '#fi', '#fr', '#fp', (d) => (foto = d), esc(initials(user.nome)));
     bind('#lb', '#li', '#lr', '#lp', (d) => (logo = d), icon('home', 28));
@@ -821,7 +861,9 @@
       ev.preventDefault(); const f = new FormData(ev.target); const email = f.get('email').trim();
       if (!f.get('nome').trim() || !email) { alertBox('Nome e e-mail são obrigatórios.', { title: 'Dados incompletos' }); return; }
       if (users().some((u) => u.id !== user.id && u.email.toLowerCase() === email.toLowerCase())) { alertBox('Este e-mail já está em uso por outra conta.', { title: 'E-mail já cadastrado' }); return; }
-      const u = { ...user, nome: f.get('nome').trim(), email, disciplinas: f.get('disciplinas').trim(), formacao: f.get('formacao').trim(), bio: f.get('bio').trim(), foto, escola: { nome: f.get('en').trim(), cidade: f.get('ec').trim(), uf: f.get('eu').trim().toUpperCase(), rede: f.get('er'), segmentos: f.get('es').trim(), logo } };
+      const vazio = atuacao.find((a) => !a.disciplinas.length);
+      if (vazio) { alertBox(`Selecione ao menos uma disciplina em "${NIVEIS[vazio.nivel].nome}" ou remova esse nível.`, { title: 'Faltam disciplinas' }); return; }
+      const u = { ...user, nome: f.get('nome').trim(), email, atuacao, disciplinas: atuacao.length ? discResumo(atuacao) : (user.atuacao ? '' : user.disciplinas || ''), formacao: f.get('formacao').trim(), bio: f.get('bio').trim(), foto, escola: { nome: f.get('en').trim(), cidade: f.get('ec').trim(), uf: f.get('eu').trim().toUpperCase(), rede: f.get('er'), segmentos: f.get('es').trim(), logo } };
       if (f.get('senha')) { if (f.get('senha').length < 6) { alertBox('A nova senha precisa ter pelo menos 6 caracteres.', { title: 'Senha muito curta' }); return; } u.senha = hashPw(f.get('senha')); }
       if (saveUser(u)) { refreshChrome(); toast('Perfil atualizado.'); }
     };

@@ -409,6 +409,22 @@ textarea { resize: vertical; min-height: 120px; }
 .how-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--petrol-50); color: var(--petrol); }
 .how-note .ico { margin-top: 3px; }
 
+/* ---------- Perfil: níveis de ensino e disciplinas ---------- */
+.atuacao, .perfil-save { grid-column: 1 / -1; }
+.at-list { display: grid; gap: 12px; }
+.at-item { border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin: 0; min-width: 0; display: grid; gap: 12px; background: #FAFBFE; }
+.at-head { display: flex; align-items: center; gap: 12px; }
+.at-head h3 { font-size: 16px; }
+.at-head .ib { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--violet-50); color: var(--violet-600); flex-shrink: 0; }
+.at-rm-txt { display: none; }
+.at-empty { display: flex; gap: 10px; align-items: center; padding: 16px; border: 1.5px dashed var(--border); border-radius: 14px; color: var(--muted); }
+.at-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.at-hint { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--violet-50); color: #3E2BB8; font-size: 15px; }
+.at-hint .ico { margin-top: 2px; }
+.perfil-save { display: flex; justify-content: flex-end; }
+.perfil-save .btn { width: 100%; }
+@media (min-width: 720px) { .at-rm-txt { display: inline; } .perfil-save .btn { width: auto; } }
+
 .toasts { position: fixed; left: 16px; right: 16px; bottom: calc(var(--bottom-h) + var(--safe-b) + 12px); z-index: 200; display: grid; gap: 8px; pointer-events: none; }
 .toast { display: flex; gap: 10px; align-items: flex-start; background: #172033; color: #fff; padding: 14px 16px; border-radius: 14px; box-shadow: var(--shadow); font-size: 15px; animation: up .2s ease-out; }
 .toast .ico { color: #7EE2B8; margin-top: 2px; }
